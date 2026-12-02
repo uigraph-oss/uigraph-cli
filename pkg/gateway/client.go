@@ -10,6 +10,7 @@ import (
 
 	"github.com/uigraph-oss/uigraph-cli/pkg/config"
 	"github.com/uigraph-oss/uigraph-cli/pkg/git"
+	"github.com/uigraph-oss/uigraph-cli/pkg/runtime"
 	"github.com/uigraph-oss/uigraph-cli/pkg/timeline"
 )
 
@@ -35,8 +36,10 @@ type Source struct {
 
 type ServiceSyncRequest struct {
 	Service config.Service `json:"service"`
-	Git     git.Metadata   `json:"git"`
-	Source  Source         `json:"source"`
+	// Runtime is the service's runtime profile, uploaded with it.
+	Runtime *runtime.Runtime `json:"runtime,omitempty"`
+	Git     git.Metadata     `json:"git"`
+	Source  Source           `json:"source"`
 }
 
 type ServiceSyncResponse struct {

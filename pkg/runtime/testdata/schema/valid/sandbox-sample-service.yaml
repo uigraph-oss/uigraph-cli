@@ -1,0 +1,17 @@
+# A tiny Go + TypeScript service used to prove a service builds inside its
+# sandbox image (S2). Dependencies are installed by setup at image build time;
+# build and tests then run with no network.
+service: sample
+runtime:
+  stack: [go, node]
+  setup:
+    - go build ./... && go test -count=1 -run XXX ./...
+    - cd web && pnpm install --frozen-lockfile
+  env:
+    APP_ENV: test
+  run: go run .
+  health: http://localhost:8080/healthz
+  verify:
+    build: go build ./... && cd web && pnpm run build
+    test:
+      unit: go test -count=1 ./... && cd web && pnpm test

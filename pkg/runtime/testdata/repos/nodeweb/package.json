@@ -1,0 +1,12 @@
+{
+  "name": "nodeweb",
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "build": "vite build",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test",
+    "start": "vite preview"
+  }
+}

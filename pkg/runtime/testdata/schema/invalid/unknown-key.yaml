@@ -1,0 +1,3 @@
+service: x
+runtime:
+  setpu: [a]

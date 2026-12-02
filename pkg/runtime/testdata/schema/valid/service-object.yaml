@@ -1,0 +1,18 @@
+# .uigraph.yaml as the CLI writes it: service is an object with a name.
+version: 1
+service:
+  name: billing
+  category: Backend
+  description: Billing
+  repository: {provider: github, url: https://github.com/acme/billing}
+  ownership: {team: payments}
+runtime:
+  stack: [node]
+  setup: [pnpm install --frozen-lockfile]
+  secrets:
+    - name: NPM_TOKEN
+      egress: [npm.pkg.github.com, "*.stripe.com:443"]
+  network:
+    egress: [registry.npmjs.org]
+  verify:
+    test: {unit: pnpm test}

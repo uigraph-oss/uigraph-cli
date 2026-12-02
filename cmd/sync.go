@@ -167,6 +167,7 @@ func runSync(cmd *cobra.Command, args []string) error {
 
 		syncReq := gateway.ServiceSyncRequest{
 			Service: cfg.Service,
+			Runtime: cfg.Runtime,
 			Git:     gitMeta,
 			Source: gateway.Source{
 				Type: "ci",

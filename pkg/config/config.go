@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/uigraph-oss/uigraph-cli/pkg/runtime"
 )
 
 var validScreenshotExt = map[string]bool{
@@ -36,6 +38,9 @@ type Config struct {
 	ML                   []MLProjectRef   `yaml:"ml,omitempty"`
 	CostTags             []CostTag        `yaml:"costTags,omitempty"`
 	Timeline             *TimelineRef     `yaml:"timeline,omitempty"`
+	// Runtime is how to set up, build and test the service (Autopilot's
+	// runtime profile). Load decodes it strictly: an unknown key is an error.
+	Runtime *runtime.Runtime `yaml:"runtime,omitempty"`
 }
 
 type CostTag struct {
@@ -397,6 +402,19 @@ func Load(path string) (*Config, error) {
 	if err := readYAML(path, "config file", &cfg); err != nil {
 		return nil, err
 	}
+	if cfg.Runtime != nil {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		// The lenient decode above ignores unknown keys; the runtime section
+		// must not, or a typo silently drops a step.
+		f, err := runtime.Parse(raw)
+		if f == nil || f.Runtime == nil {
+			return nil, fmt.Errorf("%s: %v", path, err)
+		}
+		cfg.Runtime = f.Runtime
+	}
 
 	for i := range cfg.TestPacks {
 		if cfg.TestPacks[i].TestCasesPath == "" {
@@ -500,6 +518,14 @@ func (c *Config) Validate() error {
 		}
 		if c.Timeline != nil {
 			problems = append(problems, "service is required to sync timeline; configs without a service may only sync maps and frames")
+		}
+		if c.Runtime != nil {
+			problems = append(problems, "service is required to sync runtime; configs without a service may only sync maps and frames")
+		}
+	}
+	if c.Runtime != nil {
+		for _, err := range c.Runtime.Problems() {
+			problems = append(problems, err.Error())
 		}
 	}
 

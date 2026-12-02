@@ -1,0 +1,15 @@
+name: CI
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: go test ./... -race -cover
+      - name: Notify
+        run: |
+          curl -fsS -H "Authorization: Bearer ${{ secrets.NOTIFY_TOKEN }}" https://hooks.example.com/ci
+      - name: Mystery
+        run: ./scripts/thing.sh
+        env:
+          THING_KEY: ${{ secrets.THING_KEY }}

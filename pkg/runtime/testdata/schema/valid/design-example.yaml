@@ -1,0 +1,29 @@
+# The design's billing example (design.md, "Runtime profiles and secrets"),
+# plus image. Other tools' sections are ignored.
+service: billing
+api: {spec: openapi.yaml}
+runtime:
+  image: uigraph-sandbox-base:dev
+  stack: [go, docker]
+  setup: [make deps]
+  dependencies:
+    compose: docker-compose.test.yml
+    services: [postgres, redis]
+  env:
+    DATABASE_URL: postgres://test:test@localhost:5432/billing
+  secrets:
+    - name: STRIPE_TEST_KEY
+      purpose: integration tests against Stripe test mode
+      egress: [api.stripe.com]
+      needed_for: [test:integration]
+  network:
+    internal: []
+  run: make run
+  health: http://localhost:8080/healthz
+  verify:
+    build: make build
+    lint: make lint
+    test:
+      unit: go test ./...
+      integration: make test-integration
+  known_flaky: [TestWebhookRetry]
