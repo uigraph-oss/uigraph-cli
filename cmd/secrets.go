@@ -54,7 +54,7 @@ var secretsSetCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "✓ Stored %s for %s as a test-grade secret (version %d). %s\n",
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "✓ Stored %s for %s as a test-grade secret (version %d). %s\n",
 			v.Name, v.Service, v.Version, approvalNote(v))
 		return nil
 	},
@@ -78,7 +78,7 @@ var secretsLinkCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "✓ Linked %s for %s to %s. Autopilot reads it at run time. %s\n",
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "✓ Linked %s for %s to %s. Autopilot reads it at run time. %s\n",
 			v.Name, v.Service, v.Ref, approvalNote(v))
 		return nil
 	},
@@ -103,7 +103,7 @@ var secretsListCmd = &cobra.Command{
 		}
 		out := cmd.OutOrStdout()
 		if len(items) == 0 {
-			fmt.Fprintln(out, "No secrets set.")
+			_, _ = fmt.Fprintln(out, "No secrets set.")
 			return nil
 		}
 		for _, v := range items {
@@ -118,7 +118,7 @@ var secretsListCmd = &cobra.Command{
 			if v.RotationDue {
 				extra = ", rotation due"
 			}
-			fmt.Fprintf(out, "%s/%s\t%s\t%s, set by %s, rotated %s%s\n", v.Service, v.Name, v.Kind, status,
+			_, _ = fmt.Fprintf(out, "%s/%s\t%s\t%s, set by %s, rotated %s%s\n", v.Service, v.Name, v.Kind, status,
 				v.SetBy, v.RotatedAt.Format("2006-01-02"), extra)
 		}
 		return nil
@@ -183,9 +183,9 @@ var (
 func readSecretValue(in io.Reader, prompt io.Writer) (string, error) {
 	var raw []byte
 	if stdinIsTerminal(in) {
-		fmt.Fprint(prompt, "Paste value (input hidden): ")
+		_, _ = fmt.Fprint(prompt, "Paste value (input hidden): ")
 		b, err := readHidden(in)
-		fmt.Fprintln(prompt)
+		_, _ = fmt.Fprintln(prompt)
 		if err != nil {
 			return "", fmt.Errorf("read value: %w", err)
 		}
