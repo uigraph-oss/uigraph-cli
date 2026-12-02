@@ -1,0 +1,4 @@
+service: x
+runtime:
+  verify:
+    tests: {unit: a}
