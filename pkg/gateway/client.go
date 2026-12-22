@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -185,6 +186,29 @@ type TestCaseScreenshotPrepareResponse struct {
 	AssetID   string `json:"assetId"`
 	UploadURL string `json:"uploadUrl,omitempty"`
 }
+
+type AssetPrepareRequest struct {
+	ContentHash string `json:"contentHash"`
+}
+
+type AssetPrepareResponse struct {
+	AssetID   string `json:"assetId"`
+	UploadURL string `json:"uploadUrl"`
+}
+
+// ErrAssetsUnsupported is returned by a gateway older than the asset upload endpoint.
+var ErrAssetsUnsupported = errors.New("this gateway can't store video images yet: update it, or use https links for them")
+
+type VideoStyleResolveRequest struct {
+	Style string `json:"style"`
+}
+
+type VideoStyleResolveResponse struct {
+	Ref string `json:"ref"`
+}
+
+// ErrStyleNamesUnsupported is returned by a gateway older than the style lookup.
+var ErrStyleNamesUnsupported = errors.New("this gateway can't look up video styles by name yet")
 
 type TestCaseSyncResponse struct {
 	Title   string `json:"title"`
@@ -1071,6 +1095,101 @@ func (c *Client) PrepareTestCaseScreenshot(ctx context.Context, req TestCaseScre
 	}
 
 	return &prepareResp, nil
+}
+
+// PrepareAssetUpload gives the asset ID for a file with this content, and where to upload it. The
+// same content always gets the same ID.
+func (c *Client) PrepareAssetUpload(ctx context.Context, req AssetPrepareRequest) (*AssetPrepareResponse, error) {
+	url := fmt.Sprintf("%s/v1/sync/asset/prepare", c.baseURL)
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("X-API-Token", c.token)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response: %w", err)
+	}
+
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, ErrAssetsUnsupported
+	}
+	if resp.StatusCode >= 400 {
+		return nil, formatGatewayError(resp.StatusCode, respBody)
+	}
+
+	var prepareResp AssetPrepareResponse
+	if err := json.Unmarshal(respBody, &prepareResp); err != nil {
+		return nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+	if prepareResp.AssetID == "" || prepareResp.UploadURL == "" {
+		return nil, errors.New("invalid prepare response (missing assetId or uploadUrl)")
+	}
+
+	return &prepareResp, nil
+}
+
+// ResolveVideoStyle turns the name of a Catalog style into the reference stored videos use.
+func (c *Client) ResolveVideoStyle(ctx context.Context, style string) (string, error) {
+	url := fmt.Sprintf("%s/v1/sync/video/style/resolve", c.baseURL)
+
+	body, err := json.Marshal(VideoStyleResolveRequest{Style: style})
+	if err != nil {
+		return "", fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+	if err != nil {
+		return "", fmt.Errorf("failed to create request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("X-API-Token", c.token)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return "", fmt.Errorf("request failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", fmt.Errorf("failed to read response: %w", err)
+	}
+
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return "", ErrStyleNamesUnsupported
+	case resp.StatusCode == http.StatusForbidden:
+		return "", errors.New("this UIGRAPH_TOKEN can't read the Catalog's video styles: give it the docs:read scope")
+	case resp.StatusCode >= 400:
+		return "", formatGatewayError(resp.StatusCode, respBody)
+	}
+
+	var resolved VideoStyleResolveResponse
+	if err := json.Unmarshal(respBody, &resolved); err != nil {
+		return "", fmt.Errorf("failed to parse response: %w", err)
+	}
+	if resolved.Ref == "" {
+		return "", errors.New("invalid style response (missing ref)")
+	}
+
+	return resolved.Ref, nil
 }
 
 func (c *Client) SyncTimeline(ctx context.Context, req TimelineSyncRequest) (*TimelineSyncResponse, error) {
