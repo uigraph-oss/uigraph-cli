@@ -136,3 +136,26 @@ func TestSyncServiceDependencies_Success(t *testing.T) {
 		t.Errorf("response = %+v", resp)
 	}
 }
+
+func TestSyncCostMapping(t *testing.T) {
+	var path, body string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		path, body = r.URL.Path, string(b)
+		_, _ = w.Write([]byte(`{"source":"service"}`))
+	}))
+	defer server.Close()
+
+	req := NewCostMappingSyncRequest("payments", "environment", config.CostMapping{
+		TagKeys: []string{"Stage", "env"}, Names: map[string][]string{"qa": nil, "live": {"blue"}}, CaseSensitive: true,
+	})
+	resp, err := NewClient(server.URL, "token").SyncCostMapping(context.Background(), req)
+	if err != nil || resp.Source != "service" {
+		t.Fatalf("SyncCostMapping() = %+v, %v", resp, err)
+	}
+	want := `{"serviceName":"payments","dimension":"environment","tagKeys":["Stage","env"],` +
+		`"aliases":[{"name":"live","values":["blue"]},{"name":"qa","values":[]}],"caseSensitive":true}`
+	if path != "/v1/sync/service/cost-mapping" || body != want {
+		t.Errorf("sent %s to %s\nwant %s", body, path, want)
+	}
+}

@@ -8,9 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -367,6 +369,34 @@ func runSync(cmd *cobra.Command, args []string) error {
 			costTagsDeleted = resp.Deleted
 			costTagsUnchanged = resp.Unchanged
 			fmt.Printf("✓ Cost tags synced: %d created, %d deleted, %d unchanged\n", resp.Created, resp.Deleted, resp.Unchanged)
+		}
+	}
+
+	// 8c. Sync which cloud tags name the environment
+	if cfg.CostMappings != nil && cfg.CostMappings.Environment != nil {
+		mapping := *cfg.CostMappings.Environment
+		fmt.Println("\n🏷️  Syncing environment tags...")
+		if dryRun {
+			fmt.Println("\n=== DRY RUN: Environment Tags ===")
+			if len(mapping.TagKeys) == 0 {
+				fmt.Println("  (none of its own; the service follows the organization's settings)")
+			} else {
+				fmt.Println("  (replaces the service's own settings, including changes made in the UI)")
+				fmt.Printf("  • tag keys: %s\n", strings.Join(mapping.TagKeys, ", "))
+				for _, name := range slices.Sorted(maps.Keys(mapping.Names)) {
+					fmt.Printf("  • %s: %s\n", name, strings.Join(mapping.Names[name], ", "))
+				}
+			}
+		} else {
+			resp, err := client.SyncCostMapping(ctx, gateway.NewCostMappingSyncRequest(cfg.Service.Name, "environment", mapping))
+			if err != nil {
+				exitGatewayErrorErr("sync environment tags", err)
+			}
+			if resp.Source == "service" {
+				fmt.Printf("✓ Environment tags synced: %s\n", strings.Join(mapping.TagKeys, ", "))
+			} else {
+				fmt.Println("✓ Environment tags reset: the service follows the organization's settings")
+			}
 		}
 	}
 

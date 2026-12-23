@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 
 	"github.com/uigraph-oss/uigraph-cli/pkg/config"
 	"github.com/uigraph-oss/uigraph-cli/pkg/git"
@@ -266,6 +268,41 @@ type CostTagsSyncResponse struct {
 	Created   int `json:"created"`
 	Deleted   int `json:"deleted"`
 	Unchanged int `json:"unchanged"`
+}
+
+type CostMappingSyncRequest struct {
+	ServiceName   string      `json:"serviceName"`
+	Dimension     string      `json:"dimension"`
+	TagKeys       []string    `json:"tagKeys"`
+	Aliases       []CostAlias `json:"aliases"`
+	CaseSensitive bool        `json:"caseSensitive"`
+}
+
+type CostAlias struct {
+	Name   string   `json:"name"`
+	Values []string `json:"values"`
+}
+
+// NewCostMappingSyncRequest orders the names, so the same file always sends the
+// same request.
+func NewCostMappingSyncRequest(serviceName, dimension string, m config.CostMapping) CostMappingSyncRequest {
+	req := CostMappingSyncRequest{
+		ServiceName: serviceName, Dimension: dimension,
+		TagKeys: m.TagKeys, Aliases: []CostAlias{}, CaseSensitive: m.CaseSensitive,
+	}
+	for _, name := range slices.Sorted(maps.Keys(m.Names)) {
+		values := m.Names[name]
+		if values == nil {
+			values = []string{}
+		}
+		req.Aliases = append(req.Aliases, CostAlias{Name: name, Values: values})
+	}
+	return req
+}
+
+type CostMappingSyncResponse struct {
+	// Source is where the mapping now in force comes from: service, org or default.
+	Source string `json:"source"`
 }
 
 type TimelineSyncRequest struct {
@@ -1027,6 +1064,45 @@ func (c *Client) SyncCostTags(ctx context.Context, req CostTagsSyncRequest) (*Co
 	}
 
 	var syncResp CostTagsSyncResponse
+	if err := json.Unmarshal(respBody, &syncResp); err != nil {
+		return nil, fmt.Errorf("failed to parse response: %w", err)
+	}
+
+	return &syncResp, nil
+}
+
+func (c *Client) SyncCostMapping(ctx context.Context, req CostMappingSyncRequest) (*CostMappingSyncResponse, error) {
+	url := fmt.Sprintf("%s/v1/sync/service/cost-mapping", c.baseURL)
+
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create request: %w", err)
+	}
+
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("X-API-Token", c.token)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("request failed: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	respBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response: %w", err)
+	}
+
+	if resp.StatusCode >= 400 {
+		return nil, formatGatewayError(resp.StatusCode, respBody)
+	}
+
+	var syncResp CostMappingSyncResponse
 	if err := json.Unmarshal(respBody, &syncResp); err != nil {
 		return nil, fmt.Errorf("failed to parse response: %w", err)
 	}

@@ -3,9 +3,11 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -35,12 +37,66 @@ type Config struct {
 	Maps                 []MapRef         `yaml:"maps,omitempty"`
 	ML                   []MLProjectRef   `yaml:"ml,omitempty"`
 	CostTags             []CostTag        `yaml:"costTags,omitempty"`
+	CostMappings         *CostMappings    `yaml:"costMappings,omitempty"`
 	Timeline             *TimelineRef     `yaml:"timeline,omitempty"`
 }
 
 type CostTag struct {
 	Key   string `yaml:"key" json:"key"`
 	Value string `yaml:"value"  json:"value"`
+}
+
+// CostMappings says how to read properties of cloud resources from their tags.
+type CostMappings struct {
+	Environment *CostMapping `yaml:"environment,omitempty"`
+}
+
+type CostMapping struct {
+	// TagKeys are tried in order; the first with a value wins. An explicit empty
+	// list drops the service's own mapping, so it follows the organization's.
+	TagKeys []string `yaml:"tagKeys"`
+	// Names maps the name to show to the other tag values that mean it.
+	Names         map[string][]string `yaml:"names,omitempty"`
+	CaseSensitive bool                `yaml:"caseSensitive,omitempty"`
+}
+
+func (m *CostMapping) problems(at string) []string {
+	var out []string
+	if m.TagKeys == nil {
+		// Without this, a misspelt tagKeys would silently reset the mapping.
+		return []string{at + ".tagKeys is required; use [] to follow the organization's settings"}
+	}
+	if len(m.TagKeys) == 0 && len(m.Names) > 0 {
+		out = append(out, at+".names needs at least one of tagKeys")
+	}
+	for i, key := range m.TagKeys {
+		if strings.TrimSpace(key) == "" {
+			out = append(out, fmt.Sprintf("%s.tagKeys[%d] is empty", at, i))
+		}
+	}
+	fold := func(s string) string {
+		if s = strings.TrimSpace(s); !m.CaseSensitive {
+			s = strings.ToLower(s)
+		}
+		return s
+	}
+	means := map[string]string{}
+	for _, name := range slices.Sorted(maps.Keys(m.Names)) {
+		if fold(name) == "" {
+			out = append(out, at+".names has an empty name")
+			continue
+		}
+		for _, value := range append([]string{name}, m.Names[name]...) {
+			v := fold(value)
+			if v == "" {
+				out = append(out, fmt.Sprintf("%s.names.%s has an empty value", at, name))
+			} else if other, taken := means[v]; taken && other != name {
+				out = append(out, fmt.Sprintf("%s.names: %q means both %q and %q", at, value, other, name))
+			}
+			means[v] = name
+		}
+	}
+	return out
 }
 
 type TimelineRef struct {
@@ -498,6 +554,9 @@ func (c *Config) Validate() error {
 		if c.CostTags != nil {
 			problems = append(problems, "service is required to sync costTags; configs without a service may only sync maps and frames")
 		}
+		if c.CostMappings != nil {
+			problems = append(problems, "service is required to sync costMappings; configs without a service may only sync maps and frames")
+		}
 		if c.Timeline != nil {
 			problems = append(problems, "service is required to sync timeline; configs without a service may only sync maps and frames")
 		}
@@ -648,6 +707,14 @@ func (c *Config) Validate() error {
 			problems = append(problems, fmt.Sprintf("costTags[%d]: duplicate key/value pair %q", i, pair))
 		}
 		tagPairs[pair] = true
+	}
+
+	if c.CostMappings != nil {
+		if env := c.CostMappings.Environment; env != nil {
+			problems = append(problems, env.problems("costMappings.environment")...)
+		} else {
+			problems = append(problems, "costMappings.environment is required; leave costMappings out to keep the service's settings as they are")
+		}
 	}
 
 	if c.Timeline != nil {
