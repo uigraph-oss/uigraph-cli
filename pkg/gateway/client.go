@@ -225,6 +225,37 @@ type ServiceDocPrepareRequest struct {
 	FilePath    string `json:"filePath,omitempty"`
 	FileType    string `json:"fileType,omitempty"`
 	Description string `json:"description,omitempty"`
+
+	Video *RepoVideo `json:"video,omitempty"`
+}
+
+// RepoVideo says which files of the repository a video is.
+type RepoVideo struct {
+	Path       string `json:"path"`
+	DesignPath string `json:"designPath,omitempty"`
+	// Hash is of the files and of what their images and style are stored as.
+	Hash string `json:"hash"`
+	// Paths are of every video the repository lists. One with this video's name that came from
+	// another of them is a different video.
+	Paths []string `json:"paths"`
+}
+
+// VideoBundle is what a video uploads: its files as they are stored, and as they are written.
+type VideoBundle struct {
+	Files   VideoFiles `json:"files"`
+	Sources VideoFiles `json:"sources"`
+	Refs    VideoRefs  `json:"refs"`
+}
+
+type VideoFiles struct {
+	Video  string  `json:"video"`
+	Design *string `json:"design,omitempty"`
+}
+
+// VideoRefs maps what each file writes for an image or the style to what is stored.
+type VideoRefs struct {
+	Video  map[string]string `json:"video,omitempty"`
+	Design map[string]string `json:"design,omitempty"`
 }
 
 type ServiceDocPrepareResponse struct {
@@ -233,6 +264,9 @@ type ServiceDocPrepareResponse struct {
 	UploadURL    *string `json:"uploadUrl,omitempty"`
 	FileID       *string `json:"fileId,omitempty"`
 	ExistingHash *string `json:"existingHash,omitempty"`
+	// VideoBundle is set when the gateway takes a VideoBundle. An older one takes a video as one
+	// YAML file.
+	VideoBundle bool `json:"videoBundle,omitempty"`
 }
 
 type ServiceDocCompleteRequest struct {
@@ -243,12 +277,16 @@ type ServiceDocCompleteRequest struct {
 	FileType    string `json:"fileType,omitempty"`
 	Description string `json:"description,omitempty"`
 	CommitHash  string `json:"commitHash,omitempty"`
+
+	Video *RepoVideo `json:"video,omitempty"`
 }
 
 type ServiceDocCompleteResponse struct {
 	Name       string `json:"name"`
 	Message    string `json:"message"`
 	ServiceDoc string `json:"serviceDocId,omitempty"`
+	// Warnings are what the video's files say that has no effect.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 type ServiceDatabaseSyncRequest struct {

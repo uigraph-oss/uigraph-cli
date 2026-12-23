@@ -27,18 +27,18 @@ func TestVideoStyle(t *testing.T) {
 			if v.Style != c.style || len(v.Problems) != 0 {
 				t.Fatalf("style %q, want %q; problems %v", v.Style, c.style, v.Problems)
 			}
-			if out, _ := v.Resolved(nil); string(out) != c.in {
+			if out, _, _ := v.Resolved(nil); string(out) != c.in {
 				t.Errorf("changed before it was looked up:\n%s", out)
 			}
 			if c.style == "" {
 				return
 			}
 			v.StyleRef = c.style
-			if out, _ := v.Resolved(nil); string(out) != c.in {
+			if out, _, _ := v.Resolved(nil); string(out) != c.in {
 				t.Errorf("a built-in style was rewritten:\n%s", out)
 			}
 			v.StyleRef = ref
-			if out, _ := v.Resolved(nil); string(out) != c.want {
+			if out, _, _ := v.Resolved(nil); string(out) != c.want {
 				t.Errorf("got\n%s\nwant\n%s", out, c.want)
 			}
 		})

@@ -13,11 +13,6 @@ import (
 	"github.com/uigraph-oss/uigraph-cli/pkg/junit"
 )
 
-type AssetPrepareResponse struct {
-	AssetID   string `json:"assetId"`
-	UploadURL string `json:"uploadUrl"`
-}
-
 type TestReportSyncRequest struct {
 	ServiceName   string         `json:"serviceName"`
 	PackName      string         `json:"packName"`
