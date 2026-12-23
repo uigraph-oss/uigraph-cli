@@ -359,6 +359,9 @@ type DocRef struct {
 	Path        string `yaml:"path"`
 	FileType    string `yaml:"fileType,omitempty"`
 	Description string `yaml:"description,omitempty"`
+
+	// Video is set by Load for a walkthrough: its YAML and the local images it shows.
+	Video *VideoFile `yaml:"-"`
 }
 
 type DatabaseRef struct {
@@ -484,6 +487,16 @@ func Load(path string) (*Config, error) {
 	for _, d := range videos {
 		if !listed[filepath.Clean(d.Path)] {
 			cfg.Docs = append(cfg.Docs, d)
+		}
+	}
+	for i := range cfg.Docs {
+		d := &cfg.Docs[i]
+		if d.FileType != WalkthroughFileType {
+			continue
+		}
+		// A file that can't be read is reported by Validate.
+		if source, err := os.ReadFile(d.Path); err == nil {
+			d.Video = scanVideo(d.Path, filepath.Dir(path), source)
 		}
 	}
 
@@ -747,6 +760,9 @@ func (c *Config) Validate() error {
 		}
 		if doc.FileType != "" && !validFileTypes[doc.FileType] {
 			problems = append(problems, fmt.Sprintf("docs[%d].fileType must be one of: pdf, html, markdown, doc, txt, image, video, audio, walkthrough, other", i))
+		}
+		if doc.Video != nil {
+			problems = append(problems, doc.Video.Problems...)
 		}
 	}
 

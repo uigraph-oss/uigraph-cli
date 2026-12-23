@@ -163,6 +163,13 @@ func runSync(cmd *cobra.Command, args []string) error {
 	client := gateway.NewClient(apiURL, token)
 	client.Verbose = verbose
 
+	// Before anything is synced, so a misspelled style changes nothing.
+	if !dryRun {
+		if err := resolveVideoStyles(ctx, client, cfg.Docs); err != nil {
+			exitGatewayErrorErr("look up a video style", err)
+		}
+	}
+
 	// 5. Sync service
 	if cfg.Service.Name != "" {
 		fmt.Printf("\n🚀 Syncing service: %s\n", cfg.Service.Name)
@@ -656,6 +663,20 @@ func runSync(cmd *cobra.Command, args []string) error {
 				os.Exit(1)
 			}
 
+			// A video's local images get their asset IDs first, so its hash is that of the YAML
+			// that is stored: an unchanged video and images skip below, with nothing uploaded.
+			var images []pendingImage
+			if doc.Video != nil {
+				for _, w := range doc.Video.Warnings {
+					fmt.Printf("    ⚠️  %s\n", w)
+				}
+				if dryRun {
+					fileContent = doc.Video.Source
+				} else if fileContent, images, err = prepareVideoImages(ctx, client, doc.Video); err != nil {
+					exitGatewayErrorErr(fmt.Sprintf("prepare images for %q", doc.Name), err)
+				}
+			}
+
 			sum := sha256.Sum256(fileContent)
 			contentHash := hex.EncodeToString(sum[:])
 			fileSize := int64(len(fileContent))
@@ -673,6 +694,14 @@ func runSync(cmd *cobra.Command, args []string) error {
 			if dryRun {
 				fmt.Printf("\n=== DRY RUN: Service Doc (%s) ===\n", doc.Name)
 				fmt.Printf("  Path: %s, size: %d bytes, hash: %s\n", doc.Path, fileSize, contentHash)
+				if doc.Video != nil {
+					if doc.Video.Style != "" {
+						fmt.Printf("  Style: %s (looked up when syncing)\n", doc.Video.Style)
+					}
+					for _, img := range doc.Video.Images {
+						fmt.Printf("  Would upload image: %s (%d bytes)\n", img.Path, len(img.Content))
+					}
+				}
 				continue
 			}
 
@@ -691,6 +720,14 @@ func runSync(cmd *cobra.Command, args []string) error {
 				if prepResp.UploadURL == nil || prepResp.FileID == nil {
 					fmt.Fprintf(os.Stderr, "    ✗ Invalid prepare response (missing uploadUrl or fileId)\n")
 					exitGatewayError(fmt.Sprintf("prepare doc upload for %q", doc.Name))
+				}
+
+				// Before the video, so a stored video never names an image that isn't there.
+				if err := uploadVideoImages(ctx, images); err != nil {
+					exitGatewayErrorErr(fmt.Sprintf("upload images for %q", doc.Name), err)
+				}
+				if len(images) > 0 {
+					fmt.Printf("    ✓ Uploaded %d %s\n", len(images), pluralize(len(images), "image", "images"))
 				}
 
 				if err := uploadToS3(ctx, *prepResp.UploadURL, fileContent, doc.FileType, doc.Path); err != nil {
