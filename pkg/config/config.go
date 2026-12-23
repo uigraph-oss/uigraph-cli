@@ -33,7 +33,7 @@ type Config struct {
 	Queries              []QueryRef       `yaml:"queries,omitempty"`
 	QueryFiles           []string         `yaml:"queryFiles,omitempty"`
 	Docs                 []DocRef         `yaml:"docs,omitempty"`
-	Videos               []string         `yaml:"videos,omitempty"`
+	Videos               []VideoRef       `yaml:"videos,omitempty"`
 	Maps                 []MapRef         `yaml:"maps,omitempty"`
 	ML                   []MLProjectRef   `yaml:"ml,omitempty"`
 	CostTags             []CostTag        `yaml:"costTags,omitempty"`
@@ -360,6 +360,8 @@ type DocRef struct {
 	FileType    string `yaml:"fileType,omitempty"`
 	Description string `yaml:"description,omitempty"`
 
+	// DesignPath is a video's second file, which says how its scenes are drawn.
+	DesignPath string `yaml:"-"`
 	// Video is set by Load for a walkthrough: its YAML and the local images it shows.
 	Video *VideoFile `yaml:"-"`
 }
@@ -431,7 +433,15 @@ func describeYAMLError(path string, err error) error {
 		}
 		return fmt.Errorf("%s has invalid values:\n  • %s", path, strings.Join(messages, "\n  • "))
 	}
-	return fmt.Errorf("%s is not valid YAML: %s", path, strings.TrimPrefix(err.Error(), "yaml: "))
+	message, broken := strings.CutPrefix(err.Error(), "yaml: ")
+	if !broken {
+		return fmt.Errorf("%s, %s", path, message)
+	}
+	// go-yaml also stops at a "?" inside a list on one line, which YAML allows.
+	if strings.HasSuffix(message, "did not find expected ',' or ']'") || strings.HasSuffix(message, "did not find expected ',' or '}'") {
+		message += `. Put quotes around text with a "?" or ":" inside [ ] or { }`
+	}
+	return fmt.Errorf("%s is not valid YAML: %s", path, message)
 }
 
 func readYAML(path string, kind string, out interface{}) error {
@@ -489,15 +499,8 @@ func Load(path string) (*Config, error) {
 			cfg.Docs = append(cfg.Docs, d)
 		}
 	}
-	for i := range cfg.Docs {
-		d := &cfg.Docs[i]
-		if d.FileType != WalkthroughFileType {
-			continue
-		}
-		// A file that can't be read is reported by Validate.
-		if source, err := os.ReadFile(d.Path); err == nil {
-			d.Video = scanVideo(d.Path, filepath.Dir(path), source)
-		}
+	if err := loadVideos(filepath.Dir(path), cfg.Docs); err != nil {
+		return nil, err
 	}
 
 	return &cfg, nil
@@ -763,6 +766,9 @@ func (c *Config) Validate() error {
 		}
 		if doc.Video != nil {
 			problems = append(problems, doc.Video.Problems...)
+			if doc.Video.Design != nil {
+				problems = append(problems, doc.Video.Design.Problems...)
+			}
 		}
 	}
 

@@ -43,7 +43,7 @@ func rewrite(t *testing.T, v *VideoFile) string {
 	for i, img := range v.Images {
 		ids[img.Hash] = "file_" + string(rune('1'+i))
 	}
-	out, err := v.Resolved(ids)
+	out, _, err := v.Resolved(ids)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +130,11 @@ func TestVideoValuesThatAreNotLocalImages(t *testing.T) {
 		"image: hero\n",
 		"image: ''\n",
 		"image:\n",
+		"thumbnail: 16.9\n",
+		"thumbnail: '16.9s'\n",
+		"thumbnail: asset:file_abc\n",
+		"thumbnail: { template: title, title: ./a.png }\n",
+		"scenes: [{ thumbnail: ./a.png }]\n",
 		"image: { required: true }\n",
 		"say: ./a.png\n",
 		"steps: [{ table: products, values: { image: products/1.png } }]\n",
@@ -141,7 +146,7 @@ func TestVideoValuesThatAreNotLocalImages(t *testing.T) {
 		if len(v.Images)+len(v.Problems)+len(v.Warnings) != 0 {
 			t.Errorf("%q: %+v", in, v)
 		}
-		if out, err := v.Resolved(nil); err != nil || string(out) != in {
+		if out, _, err := v.Resolved(nil); err != nil || string(out) != in {
 			t.Errorf("%q changed to %q (%v)", in, out, err)
 		}
 	}
@@ -295,7 +300,7 @@ func TestVideoImagesInDocsSection(t *testing.T) {
 
 func TestWithAssetsNeedsEveryID(t *testing.T) {
 	_, v := loadVideo(t, "title: x\nimage: ./a.png\n", map[string]string{"videos/a.png": png})
-	if _, err := v.Resolved(nil); err == nil || !strings.Contains(err.Error(), "line 2") {
+	if _, _, err := v.Resolved(nil); err == nil || !strings.Contains(err.Error(), "line 2") {
 		t.Fatalf("err = %v", err)
 	}
 }

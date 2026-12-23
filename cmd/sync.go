@@ -666,22 +666,27 @@ func runSync(cmd *cobra.Command, args []string) error {
 				os.Exit(1)
 			}
 
-			// A video's local images get their asset IDs first, so its hash is that of the YAML
-			// that is stored: an unchanged video and images skip below, with nothing uploaded.
-			var images []pendingImage
+			// A video's local images get their asset IDs first, so its hash is that of what is
+			// stored: an unchanged video and images skip below, with nothing uploaded.
+			var video *videoUpload
 			if doc.Video != nil {
-				for _, w := range doc.Video.Warnings {
+				warnings := doc.Video.Warnings
+				if doc.Video.Design != nil {
+					warnings = append(warnings, doc.Video.Design.Warnings...)
+				}
+				for _, w := range warnings {
 					fmt.Printf("    ⚠️  %s\n", w)
 				}
 				if dryRun {
 					fileContent = doc.Video.Source
-				} else if fileContent, images, err = prepareVideoImages(ctx, client, doc.Video); err != nil {
+				} else if video, err = prepareVideo(ctx, client, doc.Video, videoPaths(cfg.Docs)); err != nil {
 					exitGatewayErrorErr(fmt.Sprintf("prepare images for %q", doc.Name), err)
+				} else {
+					fileContent = video.content
 				}
 			}
 
-			sum := sha256.Sum256(fileContent)
-			contentHash := hex.EncodeToString(sum[:])
+			contentHash := sha256Hex(fileContent)
 			fileSize := int64(len(fileContent))
 
 			prepReq := gateway.ServiceDocPrepareRequest{
@@ -693,15 +698,27 @@ func runSync(cmd *cobra.Command, args []string) error {
 				FileType:    doc.FileType,
 				Description: doc.Description,
 			}
+			if video != nil {
+				prepReq.Video = &video.repo
+				if video.repo.DesignPath != "" {
+					// Not the hash of one file, which an older gateway could take for this video.
+					prepReq.ContentHash = video.repo.Hash
+				}
+			}
 
 			if dryRun {
 				fmt.Printf("\n=== DRY RUN: Service Doc (%s) ===\n", doc.Name)
 				fmt.Printf("  Path: %s, size: %d bytes, hash: %s\n", doc.Path, fileSize, contentHash)
 				if doc.Video != nil {
+					images := doc.Video.Images
+					if doc.Video.Design != nil {
+						fmt.Printf("  Design: %s\n", doc.DesignPath)
+						images = append(images, doc.Video.Design.Images...)
+					}
 					if doc.Video.Style != "" {
 						fmt.Printf("  Style: %s (looked up when syncing)\n", doc.Video.Style)
 					}
-					for _, img := range doc.Video.Images {
+					for _, img := range images {
 						fmt.Printf("  Would upload image: %s (%d bytes)\n", img.Path, len(img.Content))
 					}
 				}
@@ -725,12 +742,17 @@ func runSync(cmd *cobra.Command, args []string) error {
 					exitGatewayError(fmt.Sprintf("prepare doc upload for %q", doc.Name))
 				}
 
-				// Before the video, so a stored video never names an image that isn't there.
-				if err := uploadVideoImages(ctx, images); err != nil {
-					exitGatewayErrorErr(fmt.Sprintf("upload images for %q", doc.Name), err)
-				}
-				if len(images) > 0 {
-					fmt.Printf("    ✓ Uploaded %d %s\n", len(images), pluralize(len(images), "image", "images"))
+				if video != nil {
+					if fileContent, err = video.body(prepResp); err != nil {
+						exitGatewayErrorErr(fmt.Sprintf("sync %q", doc.Name), err)
+					}
+					// Before the video, so a stored video never names an image that isn't there.
+					if err := uploadVideoImages(ctx, video.images); err != nil {
+						exitGatewayErrorErr(fmt.Sprintf("upload images for %q", doc.Name), err)
+					}
+					if n := len(video.images); n > 0 {
+						fmt.Printf("    ✓ Uploaded %d %s\n", n, pluralize(n, "image", "images"))
+					}
 				}
 
 				if err := uploadToS3(ctx, *prepResp.UploadURL, fileContent, doc.FileType, doc.Path); err != nil {
@@ -747,11 +769,17 @@ func runSync(cmd *cobra.Command, args []string) error {
 					Description: doc.Description,
 					CommitHash:  gitMeta.CommitHash,
 				}
+				if video != nil && prepResp.VideoBundle {
+					completeReq.Video = &video.repo
+				}
 
-				_, err := client.CompleteServiceDocUpload(ctx, completeReq)
+				done, err := client.CompleteServiceDocUpload(ctx, completeReq)
 				if err != nil {
 					fmt.Fprintf(os.Stderr, "    ✗ Finalize failed: %v\n", err)
 					exitGatewayError(fmt.Sprintf("complete doc upload for %q", doc.Name))
+				}
+				for _, w := range done.Warnings {
+					fmt.Printf("    ⚠️  %s\n", w)
 				}
 
 				fmt.Printf("    ✓ Synced\n")

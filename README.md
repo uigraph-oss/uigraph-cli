@@ -78,6 +78,21 @@ apis:
     path: ./openapi.yaml
 ```
 
+### Videos
+
+A video is one YAML file, or two when its scenes are drawn by hand: its story, and a design file that
+says how each scene is drawn, named by the scene's `id`.
+
+```yaml
+videos:
+  - .uigraph/videos/how-sso-works.yaml
+  - path: .uigraph/videos/transfers/video.yaml
+    designPath: .uigraph/videos/transfers/design.yaml
+```
+
+A video whose files haven't changed since the last sync is skipped, so edits made to it in UIGraph stay.
+When they have changed, the repository's version wins, and the edits are kept in the video's history.
+
 ## Common Usage
 
 ```bash
@@ -121,7 +136,7 @@ See [examples/ci-cd/github-actions-tests.yml](examples/ci-cd/github-actions-test
 - Syncing API specs such as OpenAPI, GraphQL, and gRPC
 - Syncing cost category tags that decide which cloud resources roll up into a service's costs, and which tags name the environment they are in
 - Syncing test packs and test cases, including reference screenshots
-- Syncing walkthrough videos, including the local images they show (`image: ./screens/quote.png`), in a style from your Catalog by name or slug (`video: { style: acme-print }`)
+- Syncing walkthrough videos, including the local images they show (`image: ./screens/quote.png`, `thumbnail: ./cover.png`), in a style from your Catalog by name or slug (`video: { style: acme-print }`)
 - Scanning the repo for timeline events — ADRs, postmortems, and CHANGELOG releases
 - Recording a release on the timeline from a CI/CD tag job via `uigraph-cli release`
 - Recording a CI job's test results and report via `uigraph-cli test-report push`

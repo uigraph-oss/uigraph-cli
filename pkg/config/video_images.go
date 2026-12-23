@@ -38,6 +38,10 @@ type VideoFile struct {
 	StyleRef string
 	Problems []string
 	Warnings []string
+	// RepoPath is where the file is in its repository.
+	RepoPath string
+	// Design is the video's second file, when it has one.
+	Design *VideoFile
 
 	uses  []videoImageUse
 	style span
@@ -56,26 +60,31 @@ type span struct{ start, end int }
 type videoImageUse struct {
 	span
 	hash string
+	ref  string // as written
 }
 
 // Resolved returns the YAML with every local image named by its asset ID, given by content hash,
 // and the style by its reference. Only those values change: comments, anchors and line numbers
-// stay as they were written.
-func (v *VideoFile) Resolved(assetIDs map[string]string) ([]byte, error) {
+// stay as they were written. It also returns what each of those values became, so what is stored
+// can be turned back into what was written.
+func (v *VideoFile) Resolved(assetIDs map[string]string) ([]byte, map[string]string, error) {
 	type change struct {
 		span
 		value string
 	}
 	var changes []change
+	refs := map[string]string{}
 	for _, u := range v.uses {
 		id := assetIDs[u.hash]
 		if id == "" {
-			return nil, fmt.Errorf("no asset ID for the image on line %d", 1+bytes.Count(v.Source[:u.start], []byte("\n")))
+			return nil, nil, fmt.Errorf("no asset ID for the image on line %d", 1+bytes.Count(v.Source[:u.start], []byte("\n")))
 		}
 		changes = append(changes, change{u.span, "asset:" + id})
+		refs[u.ref] = "asset:" + id
 	}
 	if v.StyleRef != "" && v.StyleRef != v.Style {
 		changes = append(changes, change{v.style, v.StyleRef})
+		refs[v.Style] = v.StyleRef
 	}
 	sort.Slice(changes, func(i, j int) bool { return changes[i].start < changes[j].start })
 
@@ -87,7 +96,7 @@ func (v *VideoFile) Resolved(assetIDs map[string]string) ([]byte, error) {
 		at = c.end
 	}
 	out.Write(v.Source[at:])
-	return out.Bytes(), nil
+	return out.Bytes(), refs, nil
 }
 
 // imageKeys are the fields of a video that name an image, at any depth: a scene's image, the
@@ -115,6 +124,7 @@ func scanVideo(videoPath, root string, source []byte) *VideoFile {
 		images:   map[string]bool{},
 	}
 	s.walk(&doc)
+	s.thumbnail(&doc)
 	s.style(&doc)
 	return v
 }
@@ -194,10 +204,24 @@ func (s *videoImageScan) image(n *yaml.Node) {
 	}
 	sum := sha256.Sum256(content)
 	hash := hex.EncodeToString(sum[:])
-	s.v.uses = append(s.v.uses, videoImageUse{at, hash})
+	s.v.uses = append(s.v.uses, videoImageUse{at, hash, ref})
 	if !s.images[hash] {
 		s.images[hash] = true
 		s.v.Images = append(s.v.Images, VideoImage{Path: path, Hash: hash, Content: content})
+	}
+}
+
+// aTime is how thumbnail: names a frame of the video, in seconds.
+var aTime = regexp.MustCompile(`^\d+(\.\d+)?s?$`)
+
+// thumbnail finds the picture a video picks as its thumbnail. A time or a scene isn't one.
+func (s *videoImageScan) thumbnail(doc *yaml.Node) {
+	if len(doc.Content) == 0 {
+		return
+	}
+	n := field(doc.Content[0], "thumbnail")
+	if n != nil && n.Kind == yaml.ScalarNode && !aTime.MatchString(strings.TrimSpace(n.Value)) {
+		s.image(n)
 	}
 }
 
