@@ -3,7 +3,7 @@ version: 1
 service:
   name: uigraph-cli
   category: CLI
-  description: Go CLI that reads a repository's .uigraph.yaml and syncs service metadata, API specs, dependencies, diagrams, databases, tests, docs, videos, timeline, maps, and MLflow projects to UIGraph through uigraph-gateway. Also records releases on the service timeline. Runs in CI from the uigraph/uigraph-cli Docker image or via go install.
+  description: Go CLI that reads a repository's .uigraph.yaml and syncs service metadata, API specs, dependencies, diagrams, databases, tests, docs, videos, timeline, maps, and MLflow projects to UIGraph through uigraph-gateway. Also records releases on the service timeline and CI test results on the Tests tab. Runs in CI from the uigraph/uigraph-cli Docker image or via go install.
   repository:
     provider: github
     url: https://github.com/uigraph-oss/uigraph-cli
@@ -20,14 +20,14 @@ dependencies:
     direction: downstream
     criticality: hard
     type: http
-    description: Every sync and release call goes to the gateway's /v1/sync routes with X-API-Token. --enterprise targets https://console.uigraph.app/gateway, --enterprise=DEV the dev console, --api-url or UIGRAPH_GATEWAY_URL a self-hosted gateway.
+    description: Every sync, release and test-report call goes to the gateway's /v1/sync routes with X-API-Token. --enterprise targets https://console.uigraph.app/gateway, --enterprise=DEV the dev console, --api-url or UIGRAPH_GATEWAY_URL a self-hosted gateway.
     apiGroupName: gateway-api
   - name: object-storage-uploads
     service: Object Storage
     direction: downstream
     criticality: soft
     type: http
-    description: Docs, frames, and test screenshots are PUT straight to presigned URLs that the gateway hands out.
+    description: Docs, frames, test screenshots, and test report files are PUT straight to presigned URLs that the gateway hands out.
   - name: mlflow
     service: MLflow
     direction: downstream

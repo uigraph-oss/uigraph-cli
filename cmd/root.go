@@ -32,4 +32,5 @@ func init() {
 	// Register subcommands
 	rootCmd.AddCommand(syncCmd)
 	rootCmd.AddCommand(releaseCmd)
+	rootCmd.AddCommand(testReportCmd)
 }

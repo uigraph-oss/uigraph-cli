@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Replace this with your own tests. Anything that writes JUnit XML works:
+      #   pytest --junitxml=results/junit.xml
+      #   npx playwright test --reporter=junit,html
+      #   gotestsum --junitfile results/junit.xml ./...
+      - name: Run tests
+        run: ./run-tests.sh
+
+      - uses: actions/setup-go@v5
+        # Results matter most when the tests failed, so do not stop at a failure.
+        if: ${{ !cancelled() }}
+        with:
+          go-version: stable
+
+      # WARNING: failure messages and test output are sent as they are, and anyone who
+      # can open the service in UiGraph can read them. GitHub hides secrets in its own
+      # log, not in these files. Keep tokens and personal data out of what tests print.
+      #
+      # Pull requests from forks get no secrets, so UIGRAPH_TOKEN is empty there and
+      # this step fails. continue-on-error keeps that, or UiGraph being unreachable,
+      # from failing the job.
+      - name: Push test results to UiGraph
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          UIGRAPH_TOKEN: ${{ secrets.UIGRAPH_TOKEN }}
+          # Self-hosted UiGraph: set this, and drop --enterprise below.
+          # UIGRAPH_GATEWAY_URL: https://uigraph.example.com/gateway
+        run: |
+          go install github.com/uigraph-oss/uigraph-cli@latest
+          # The service is the one named in .uigraph.yaml, and must be synced already.
+          # To attach a report, add: --report report.html (or .md, or .pdf)
+          "$(go env GOPATH)/bin/uigraph-cli" test-report push \
+            --junit 'results/**/*.xml' \
+            --pack "End-to-end" \
+            --environment ci \
+            --enterprise

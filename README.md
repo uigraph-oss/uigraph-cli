@@ -97,6 +97,24 @@ uigraph-cli release --version v1.2.3 --notes-file ./RELEASE_NOTES.md
 uigraph-cli release --dry-run
 ```
 
+Record the test results of a CI job on the service's Tests tab. It reads JUnit XML, which
+most test tools can write, and can attach one report file (Markdown, PDF or HTML):
+
+```bash
+uigraph-cli test-report push --junit 'results/*.xml' --pack E2E --environment staging
+uigraph-cli test-report push --junit 'results/**/*.xml' --report report.html --pack E2E --environment staging
+uigraph-cli test-report push --junit 'results/*.xml' --pack E2E --environment staging --dry-run
+```
+
+Run it after the tests, also when they failed. The commit, branch and link to the job are
+read from GitHub Actions or GitLab CI. Pushing the same results again from the same job
+replaces the run; a re-run of the job, or another job of a matrix, gets a run of its own.
+If matrix jobs can write identical files, tell them apart with `--external-id`.
+See [examples/ci-cd/github-actions-tests.yml](examples/ci-cd/github-actions-tests.yml).
+
+> Failure messages and test output are sent as they are. Anyone who can open the service
+> can read them, so keep secrets out of what your tests print.
+
 ## What It Supports
 
 - Syncing service metadata to UIGraph
@@ -105,6 +123,7 @@ uigraph-cli release --dry-run
 - Syncing test packs and test cases, including reference screenshots
 - Scanning the repo for timeline events — ADRs, postmortems, and CHANGELOG releases
 - Recording a release on the timeline from a CI/CD tag job via `uigraph-cli release`
+- Recording a CI job's test results and report via `uigraph-cli test-report push`
 - Running cleanly in CI/CD pipelines
 - Capturing git metadata during sync
 
