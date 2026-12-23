@@ -1,7 +1,9 @@
 package git
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -12,6 +14,10 @@ type Metadata struct {
 	Branch     string `json:"branch"`
 	IsDirty    bool   `json:"isDirty"`
 	RemoteURL  string `json:"remoteUrl,omitempty"`
+
+	// Err is why git could not name the commit, nil when it could. CommitHash can still be
+	// set then, from GITHUB_SHA.
+	Err error `json:"-"`
 }
 
 func CaptureMetadata() Metadata {
@@ -19,6 +25,9 @@ func CaptureMetadata() Metadata {
 
 	if hash, err := runGitCommand("rev-parse", "HEAD"); err == nil {
 		meta.CommitHash = strings.TrimSpace(hash)
+	} else {
+		meta.Err = err
+		meta.CommitHash = strings.TrimSpace(os.Getenv("GITHUB_SHA"))
 	}
 
 	if branch, err := runGitCommand("rev-parse", "--abbrev-ref", "HEAD"); err == nil {
@@ -115,6 +124,13 @@ func runGitCommand(args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	output, err := cmd.Output()
 	if err != nil {
+		// git says what went wrong on stderr; the error alone is only "exit status 128".
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			if stderr := strings.TrimSpace(string(exitErr.Stderr)); stderr != "" {
+				return "", fmt.Errorf("%w: %s", err, stderr)
+			}
+		}
 		return "", err
 	}
 	return string(output), nil

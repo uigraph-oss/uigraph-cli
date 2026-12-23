@@ -18,3 +18,10 @@ jobs:
         with:
           version: v2.12
       - run: go test ./... -race -cover
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t uigraph-cli:test .
+      - run: tests/image-git.sh uigraph-cli:test
