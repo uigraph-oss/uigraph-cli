@@ -274,10 +274,11 @@ Error: UIGRAPH_TOKEN environment variable is required
 ### Git Metadata Missing
 
 ```
+Warning: git could not read this repository: exit status 128: fatal: not a git repository
 Warning: Git metadata unavailable, continuing without it
 ```
 
-**Solution:** Ensure you're running in a git repository, or ignore if not needed.
+**Solution:** The first line is git's own reason. Run in a git repository, or ignore if not needed. When git cannot be read, the commit comes from `GITHUB_SHA` if it is set; with Docker, pass it with `-e GITHUB_SHA`.
 
 ## Further Reading
 

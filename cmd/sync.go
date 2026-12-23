@@ -147,6 +147,9 @@ func runSync(cmd *cobra.Command, args []string) error {
 	// 3. Capture git metadata
 	fmt.Println("🔍 Capturing git metadata...")
 	gitMeta := git.CaptureMetadata()
+	if gitMeta.Err != nil {
+		fmt.Printf("  ⚠️  Warning: git could not read this repository: %v\n", gitMeta.Err)
+	}
 	if gitMeta.CommitHash == "" {
 		fmt.Println("  ⚠️  Warning: Git metadata unavailable, continuing without it")
 	} else {
