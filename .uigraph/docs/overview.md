@@ -12,6 +12,11 @@ everything through uigraph-gateway into uigraph-api.
   service timeline. It reads the tag at `HEAD`, so it needs full history. Notes come from
   `--notes`, then `--notes-file`, then the annotated tag body, then the matching changelog
   section, then up to 50 commit subjects since the previous tag.
+- `uigraph-cli test-report push --junit <glob> --pack <name> --environment <env> [--report file]`
+  records one CI job's JUnit results as a run of a test pack, which is made on first use.
+  The run is keyed by CI run, attempt, job and the content of the JUnit files, so a re-run or
+  a matrix job never overwrites another. Long output is shortened, then passed tests are left
+  out, until the results fit in 800 KB; the counts always cover every test.
 
 ## Target and credentials
 
@@ -30,7 +35,7 @@ diagrams, test packs, docs and videos, timeline, maps, and MLflow projects. Ever
 idempotent upsert keyed by name, so a sync can be rerun safely. Without a `service` block
 only maps and frames sync.
 
-Files (docs, frames, test screenshots) use prepare and complete. The gateway answers `skip`
+Files (docs, frames, test screenshots) use prepare and complete. A test report file only uses prepare. The gateway answers `skip`
 when the hash matches, or hands back a presigned URL the CLI uploads to directly. Videos
 are listed under `videos:` and are turned into docs before they sync.
 

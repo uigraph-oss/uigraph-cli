@@ -79,6 +79,11 @@ See [`ci-cd/github-actions-advanced.yml`](ci-cd/github-actions-advanced.yml)
 
 Automatically runs dry-run on pull requests and syncs on merge to main.
 
+#### Test results
+See [`ci-cd/github-actions-tests.yml`](ci-cd/github-actions-tests.yml)
+
+Pushes JUnit results after the tests, also when they failed, without failing the job itself.
+
 ### GitLab CI
 
 See [`ci-cd/gitlab-ci.yml`](ci-cd/gitlab-ci.yml)
