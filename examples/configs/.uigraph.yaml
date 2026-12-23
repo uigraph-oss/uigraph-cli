@@ -104,6 +104,21 @@ costTags:
   - key: Service
     value: uigraph-cli
 
+# Which cloud tags say what environment a resource is in. Organizations name
+# these differently, so list your own keys, in the order to try them, and the
+# values that mean the same environment. Upper and lower case are the same unless
+# `caseSensitive: true`.
+# Omitting this leaves the service's settings alone. Including it replaces them on
+# every sync, also changes made in the UI, and `tagKeys: []` drops them, so the
+# service follows the organization's settings.
+costMappings:
+  environment:
+    tagKeys: [environment, env, stage]
+    names:
+      production: [prod, prd, live]
+      staging: [stage, stg]
+      development: [dev]
+
 # Timeline sources scanned on every `uigraph-cli sync`. Each entry is upserted by
 # its file path (or version), so editing or retitling a file updates the
 # existing event instead of creating a duplicate.

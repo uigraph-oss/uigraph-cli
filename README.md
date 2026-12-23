@@ -101,7 +101,7 @@ uigraph-cli release --dry-run
 
 - Syncing service metadata to UIGraph
 - Syncing API specs such as OpenAPI, GraphQL, and gRPC
-- Syncing cost category tags that decide which cloud resources roll up into a service's costs
+- Syncing cost category tags that decide which cloud resources roll up into a service's costs, and which tags name the environment they are in
 - Syncing test packs and test cases, including reference screenshots
 - Scanning the repo for timeline events — ADRs, postmortems, and CHANGELOG releases
 - Recording a release on the timeline from a CI/CD tag job via `uigraph-cli release`
