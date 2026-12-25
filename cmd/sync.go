@@ -694,7 +694,7 @@ func runSync(cmd *cobra.Command, args []string) error {
 				DocName:     doc.Name,
 				ContentHash: contentHash,
 				FileSize:    fileSize,
-				FilePath:    doc.Path,
+				FilePath:    doc.RepoPath,
 				FileType:    doc.FileType,
 				Description: doc.Description,
 			}
@@ -765,6 +765,7 @@ func runSync(cmd *cobra.Command, args []string) error {
 					DocName:     doc.Name,
 					FileID:      *prepResp.FileID,
 					ContentHash: contentHash,
+					FilePath:    doc.RepoPath,
 					FileType:    doc.FileType,
 					Description: doc.Description,
 					CommitHash:  gitMeta.CommitHash,

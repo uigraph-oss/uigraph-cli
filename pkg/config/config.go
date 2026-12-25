@@ -360,6 +360,8 @@ type DocRef struct {
 	FileType    string `yaml:"fileType,omitempty"`
 	Description string `yaml:"description,omitempty"`
 
+	// RepoPath is where the file is in its repository. Set by Load.
+	RepoPath string `yaml:"-"`
 	// DesignPath is a video's second file, which says how its scenes are drawn.
 	DesignPath string `yaml:"-"`
 	// Video is set by Load for a walkthrough: its YAML and the local images it shows.
@@ -497,6 +499,11 @@ func Load(path string) (*Config, error) {
 	for _, d := range videos {
 		if !listed[filepath.Clean(d.Path)] {
 			cfg.Docs = append(cfg.Docs, d)
+		}
+	}
+	for i := range cfg.Docs {
+		if cfg.Docs[i].Path != "" {
+			cfg.Docs[i].RepoPath = repoPath(filepath.Dir(path), cfg.Docs[i].Path)
 		}
 	}
 	if err := loadVideos(filepath.Dir(path), cfg.Docs); err != nil {

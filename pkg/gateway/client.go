@@ -274,6 +274,7 @@ type ServiceDocCompleteRequest struct {
 	DocName     string `json:"docName"`
 	FileID      string `json:"fileId"`
 	ContentHash string `json:"contentHash"`
+	FilePath    string `json:"filePath,omitempty"`
 	FileType    string `json:"fileType,omitempty"`
 	Description string `json:"description,omitempty"`
 	CommitHash  string `json:"commitHash,omitempty"`
