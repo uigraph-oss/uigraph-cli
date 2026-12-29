@@ -1,4 +1,5 @@
-# Two docs that link to each other. From this folder:
+# Docs that link to each other, and that show a diagram, a video and an API operation. From this
+# folder:
 #   uigraph-cli sync --config linked-docs.yaml --dry-run
 version: 1
 
@@ -12,6 +13,24 @@ service:
   ownership:
     team: payments
     email: payments@example.com
+
+# docs/guides/refunds.md shows these by name, so a name here is what a doc has to say:
+#   [[diagram: Refund Flow]]             the diagram, on a line of its own; in a sentence, a link
+#   [[video: How refunds work]]          the title in the video's file, or its name here
+#   [[api: getPayment]]                  the operationId in the spec, or GET /payments/{paymentId}
+#   [[diagram: Orders / Checkout Flow]]  one of another service, with that service's name first
+# A sync warns about a name that isn't in this file. It can't check the ones of other services.
+apis:
+  - name: Payment API
+    type: openapi
+    path: ../specs/openapi/payment-api.yaml
+
+architectureDiagrams:
+  - name: Refund Flow
+    path: .uigraph/diagrams/refund-flow/refund-flow.mmd
+
+videos:
+  - .uigraph/videos/refunds.video.yaml
 
 # `name` is only the title people see, and can be anything. docs/overview.md links to
 # ./guides/refunds.md, as it does in the repository, and that opens "Money back": a sync
