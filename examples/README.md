@@ -60,6 +60,11 @@ Minimal configuration with only required fields.
 
 **Use case:** Quick setup or simple services
 
+### [`configs/linked-docs.yaml`](configs/linked-docs.yaml)
+Two Markdown docs that link to each other by file path.
+
+**Use case:** Docs that keep their links after a sync, whatever they are named
+
 ## CI/CD Examples
 
 ### GitHub Actions

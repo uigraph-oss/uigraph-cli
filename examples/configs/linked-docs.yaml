@@ -1,0 +1,26 @@
+# Two docs that link to each other. From this folder:
+#   uigraph-cli sync --config linked-docs.yaml --dry-run
+version: 1
+
+service:
+  name: Payments
+  category: Backend
+  description: Takes payments and refunds them
+  repository:
+    provider: github
+    url: https://github.com/org/payments
+  ownership:
+    team: payments
+    email: payments@example.com
+
+# `name` is only the title people see, and can be anything. docs/overview.md links to
+# ./guides/refunds.md, as it does in the repository, and that opens "Money back": a sync
+# also sends where each file is. There is nothing to set for it.
+docs:
+  - name: Payments overview
+    path: docs/overview.md
+    fileType: markdown
+  - name: Money back
+    path: docs/guides/refunds.md
+    fileType: markdown
+    description: How to refund a customer
