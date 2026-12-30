@@ -656,6 +656,7 @@ func runSync(cmd *cobra.Command, args []string) error {
 	if len(cfg.Docs) > 0 {
 		fmt.Printf("\n📄 Syncing %d documentation %s...\n", len(cfg.Docs), pluralize(len(cfg.Docs), "file", "files"))
 		serviceName := cfg.Service.Name
+		embeds := config.NewEmbedChecker(cfg)
 
 		for _, doc := range cfg.Docs {
 			fmt.Printf("  • %s (%s)\n", doc.Name, doc.Path)
@@ -664,6 +665,9 @@ func runSync(cmd *cobra.Command, args []string) error {
 			if err != nil {
 				fmt.Fprintf(os.Stderr, "    Error reading doc file %s: %v\n", doc.Path, err)
 				os.Exit(1)
+			}
+			for _, w := range embeds.Check(doc, fileContent) {
+				fmt.Printf("    ⚠️  %s\n", w)
 			}
 
 			// A video's local images get their asset IDs first, so its hash is that of what is

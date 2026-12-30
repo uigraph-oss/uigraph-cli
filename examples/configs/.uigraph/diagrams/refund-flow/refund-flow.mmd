@@ -1,0 +1,6 @@
+flowchart LR
+  Support[Support agent] --> API[Payments API]
+  API --> Ledger[(Ledger)]
+  API --> Bank[Card network]
+  Bank --> Webhook[Refund webhook]
+  Webhook --> Ledger
