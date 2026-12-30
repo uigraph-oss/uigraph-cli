@@ -465,6 +465,39 @@ func TestConfigValidateArchitectureDiagrams(t *testing.T) {
 	}
 }
 
+func TestLoad_ArchitectureDiagramAutoLayout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".uigraph.yaml")
+	yaml := `version: 1
+architectureDiagrams:
+  - name: Default
+    path: a.mmd
+  - name: Off
+    path: b.mmd
+    autoLayout: false
+  - name: On
+    path: c.mmd
+    autoLayout: true
+`
+	if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	d := cfg.ArchitectureDiagrams
+	if d[0].AutoLayout != nil {
+		t.Errorf("a missing autoLayout should stay unset, got %t", *d[0].AutoLayout)
+	}
+	if d[1].AutoLayout == nil || *d[1].AutoLayout {
+		t.Error("autoLayout: false was not read")
+	}
+	if d[2].AutoLayout == nil || !*d[2].AutoLayout {
+		t.Error("autoLayout: true was not read")
+	}
+}
+
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) && (s == substr || len(substr) == 0 ||
 		(len(s) > 0 && len(substr) > 0 && stringContains(s, substr)))

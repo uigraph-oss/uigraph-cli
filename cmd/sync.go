@@ -427,6 +427,7 @@ func runSync(cmd *cobra.Command, args []string) error {
 				ServiceName:    cfg.Service.Name,
 				Name:           ad.Name,
 				MermaidContent: string(mermaidContent),
+				AutoLayout:     ad.AutoLayout,
 				GitCommitHash:  gitMeta.CommitHash,
 			}
 			if ad.ContextPath != "" {
@@ -441,6 +442,9 @@ func runSync(cmd *cobra.Command, args []string) error {
 			if dryRun {
 				fmt.Printf("\n=== DRY RUN: Architecture Diagram (%s) ===\n", ad.Name)
 				fmt.Printf("  Path: %s, ContextPath: %s, Mermaid size: %d bytes\n", ad.Path, ad.ContextPath, len(req.MermaidContent))
+				if ad.AutoLayout != nil {
+					fmt.Printf("  Auto layout: %t\n", *ad.AutoLayout)
+				}
 			} else {
 				archResp, err := client.SyncArchitectureDiagram(ctx, req)
 				if err != nil {
