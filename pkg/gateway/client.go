@@ -88,6 +88,7 @@ type ArchitectureDiagramSyncRequest struct {
 	Name           string `json:"name"`
 	MermaidContent string `json:"mermaidContent"`
 	ContextContent string `json:"contextContent,omitempty"`
+	AutoLayout     *bool  `json:"autoLayout,omitempty"`
 	GitCommitHash  string `json:"gitCommitHash,omitempty"`
 }
 

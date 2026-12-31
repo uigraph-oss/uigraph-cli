@@ -46,6 +46,7 @@ architectureDiagrams:
   - name: System Overview
     path: .uigraph/diagrams/system-overview/system-overview.mmd
     contextPath: .uigraph/diagrams/system-overview/context.json
+    autoLayout: false # optional, on by default
 
 databases:
   - name: ecommerce

@@ -289,6 +289,9 @@ type ArchDiagramRef struct {
 	Name        string `yaml:"name"`
 	Path        string `yaml:"path"`
 	ContextPath string `yaml:"contextPath,omitempty"`
+	// AutoLayout turns the server's automatic layout off when false. It is on
+	// by default, so a missing value is not sent.
+	AutoLayout *bool `yaml:"autoLayout,omitempty"`
 }
 
 type TestPackRef struct {

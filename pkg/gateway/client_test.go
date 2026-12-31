@@ -159,3 +159,24 @@ func TestSyncCostMapping(t *testing.T) {
 		t.Errorf("sent %s to %s\nwant %s", body, path, want)
 	}
 }
+
+func TestArchitectureDiagramSyncRequest_AutoLayout(t *testing.T) {
+	off := false
+	for name, tc := range map[string]struct {
+		value *bool
+		want  string
+	}{
+		"left out when not set": {nil, `{"serviceName":"","name":"","mermaidContent":""}`},
+		"false is sent":         {&off, `{"serviceName":"","name":"","mermaidContent":"","autoLayout":false}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := json.Marshal(ArchitectureDiagramSyncRequest{AutoLayout: tc.value})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tc.want {
+				t.Errorf("got %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
